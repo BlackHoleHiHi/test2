@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>React CRUD Basic (Hoàn chỉnh)</title>
+    
+    <!-- Bước 1: Thêm thư viện (Tôi thêm Tailwind CSS cho Bước 8) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // Cấu hình Tailwind (Tùy chọn)
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+          }
+        }
+      }
+    </script>
+    <script src='https://unpkg.com/react@18/umd/react.development.js'></script>
+    <script src='https://unpkg.com/react-dom@18/umd/react-dom.development.js'></script>
+    <script src='https://unpkg.com/@babel/standalone/babel.min.js'></script>
+
+    <style>
+        /* CSS cơ bản cho Modal (Bước 8) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+        .modal-content {
+            background: #fff;
+            padding: 24px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 font-sans">
+    
+    <!-- Bước 1: Thẻ root -->
+    <div id='root' class="max-w-5xl mx-auto bg-white p-6 rounded-xl shadow-lg"></div> 
+
+    <!-- Bước 1: Thẻ script cho React -->
+    <script type="text/babel">
+
+        // --- Trường nhập liệu dùng chung cho Form Thêm/Sửa (Tối ưu hóa) ---
+        const USER_FIELDS = [
+            { id: "name", label: "Name", nested: false },
+            { id: "username", label: "Username", nested: false },
+            { id: "email", label: "Email", nested: false },
+            { id: "street", label: "Street", nested: "address" },
+            { id: "city", label: "City", nested: "address" },
+            { id: "phone", label: "Phone", nested: false },
+            { id: "website", label: "Website", nested: false },
+        ];
+        
+        // Hàm trợ giúp lấy giá trị (dùng cho cả form Thêm/Sửa)
+        const getFieldValue = (user, field) => {
+            if (field.nested) {
+                return user[field.nested] ? user[field.nested][field.id] || "" : "";
+            }
+            return user[field.id] || "";
+        };
+
+        // --- Component 3: SearchForm (Bước 3) ---
+        function SearchForm({ onChangeValue }) {
+            return (
+                <div class="mb-4">
+                    <input
+                        type="text"
+                        placeholder="Tìm theo Name hoặc Username..."
+                        class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        onChange={(e) => onChangeValue(e.target.value)}
+                    />
+                </div>
+            );
+        }
+
+        // --- Component 4: AddUser (Bước 5 & 8) ---
+        function AddUser({ onAdd }) {
+            const [adding, setAdding] = React.useState(false); // Quản lý trạng thái hiển thị form/modal
+            const [user, setUser] = React.useState({
+                name: "", username: "", email: "",
+                address: { street: "", suite: "", city: "" },
+                phone: "", website: ""
+            });
+
+            // Bước 5: Xử lý handleChange (bao gồm cả nested state)
+            const handleChange = (e) => {
+                const { id, value } = e.target;
+                const field = USER_FIELDS.find(f => f.id === `add-${id}`); // Dùng id đã chuẩn hóa
+
+                if (field && field.nested) {
+                    setUser(prevUser => ({
+                        ...prevUser, 
+                        [field.nested]: {
+                            ...prevUser[field.nested], 
+                            [field.id]: value // Dùng field.id (street, city)
+                        } 
+                    }));
+                } else if (field) {
+                    // Xử lý State Thường
+                    setUser(prevUser => ({
+                        ...prevUser, 
+                        [field.id]: value 
+                    }));
+                }
+            };
+
+            // Bước 5: Xử lý Thêm (truyền state lên App)
+            const handleAdd = () => {
+                if (user.name === "" || user.username === "") {
+                    console.error("Vui lòng nhập Name và Username!");
+                    return;
+                }
+                onAdd(user); // Truyền dữ liệu lên component App
+                // Reset form và đóng modal
+                setUser({ 
+                    name: "", username: "", email: "", 
+                    address: { street: "", suite: "", city: "" }, 
+                    phone: "", website: "" 
+                });
+                setAdding(false);
+            };
+
+            return (
+                <div class="mb-6">
+                    <button 
+                        onClick={() => setAdding(true)}
+                        class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition duration-150 shadow-md">
+                        + Thêm Người Dùng Mới
+                    </button>
+
+                    {/* Modal Form Thêm (Bước 8) */}
+                    {adding && (
+                        <div class="modal-overlay">
+                            <div class="modal-content">
+                                <h4 class="text-xl font-bold mb-4 border-b pb-2">Thêm người dùng</h4>
+                                <div class="grid grid-cols-2 gap-4">
+                                    {USER_FIELDS.map((field) => (
+                                        <div key={field.id} class="flex flex-col">
+                                            <label htmlFor={`add-${field.id}`} class="text-sm font-medium mb-1">{field.label}:</label>
+                                            <input 
+                                                id={`add-${field.id}`} // Thêm prefix 'add-'
+                                                type="text"
+                                                value={getFieldValue(user, field)}
+                                                onChange={handleChange}
+                                                class="p-2 border border-gray-300 rounded-lg text-sm"
+                                            />
+                                        </div>
+                                    ))}
+                                Dung</div>
+                                <div class="mt-6 flex justify-end space-x-3">
+                                    <button 
+                                        onClick={() => setAdding(false)}
+                                        class="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400 transition duration-150">
+                                        Hủy
+                                    </button>
+                                    <button 
+                                        onClick={handleAdd}
+                                        class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition duration-150">
+                                        Thêm
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // --- Component 5: ResultTable (Bước 4, 5, 6, 7) ---
+        function ResultTable({ keyword, user, onAdded }) {
+            const [users, setUsers] = React.useState([]); 
+            const [loading, setLoading] = React.useState(true);
+            
+            // --- BƯỚC 6: LOGIC SỬA ---
+            const [editing, setEditing] = React.useState(null); // State lưu user đang sửa
+
+            // Hàm kích hoạt Sửa (Deep Copy)
+            function editUser(user) {
+                // Phải sao chép sâu để không làm thay đổi state gốc khi đang sửa
+                setEditing({ ...user, address: { ...user.address } });
+            }
+
+            // Hàm cập nhật state 'editing' khi nhập liệu trong form Sửa
+            const handleEditChange = (e) => {
+                const { id, value } = e.target;
+                const field = USER_FIELDS.find(f => f.id === `edit-${id}`); // Dùng id đã chuẩn hóa
+                
+                if (field && field.nested) {
+                    setEditing(prevEditing => ({
+                        ...prevEditing,
+                        [field.nested]: {
+                            ...prevEditing[field.nested],
+                            [field.id]: value
+                        }
+                    }));
+                } else if (field) {
+                    setEditing(prevEditing => ({
+                        ...prevEditing,
+                        [field.id]: value
+                    }));
+                }
+            };
+            
+            // Hàm Lưu thay đổi
+            function saveUser() {
+                // Dùng map để thay thế user cũ bằng user đã editing
+                setUsers(prev => prev.map(u => (u.id === editing.id ? editing : u)));
+                setEditing(null); // Đóng modal
+            }
+            // --- KẾT THÚC BƯỚC 6 ---
+
+
+            // --- BƯỚC 7: LOGIC XÓA ---
+            function removeUser(id) {
+                setUsers((prev) => prev.filter((u) => u.id !== id));
+            }
+            // --- KẾT THÚC BƯỚC 7 ---
+
+            // Tải dữ liệu 1 lần khi component mount (Bước 4.1)
+            React.useEffect (() => {
+                fetch("https://jsonplaceholder.typicode.com/users")
+                .then (res => res.json())
+                .then(data => { 
+                    setUsers(data); 
+                    setLoading (false); 
+                })
+                .catch(error => {
+                    console.error("Lỗi tải dữ liệu:", error);
+                    setLoading(false);
+                });
+            }, []); // Dependency rỗng, chỉ chạy 1 lần
+
+            // Lắng nghe người dùng mới và thêm vào danh sách (Bước 5.4)
+            React.useEffect(() => {
+                if (user) {
+                    const newId = users.length > 0 ? Math.max(...users.map(u => u.id)) + 1 : 11; 
+                    // Thêm người dùng mới vào đầu mảng
+                    setUsers((prev) => [{ ...user, id: newId }, ...prev]);
+                    onAdded(); // Gọi hàm onAdded để reset newUser trong App
+                }
+            }, [user]); // Chạy lại khi prop 'user' thay đổi
+
+            // Lọc danh sách theo keyword (Bước 4.2)
+            const filteredUsers = users.filter(
+                (u) =>
+                u.name.toLowerCase().includes(keyword.toLowerCase()) ||
+                u.username.toLowerCase().includes(keyword.toLowerCase())
+            );
+
+            // Hiển thị trạng thái tải
+            if (loading) return <div class="text-center p-8 text-gray-500">Đang tải dữ liệu...</div>;
+            
+            // Hiển thị UI chính
+            return (
+                <div class="overflow-x-auto rounded-lg shadow-lg">
+                    <table class="min-w-full bg-white border-collapse">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">ID</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">Name</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">Username</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">Email</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">City</th>
+                                <th class="py-3 px-4 text-center text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {/* Lặp qua danh sách đã lọc để hiển thị */}
+                            {filteredUsers.map((u) => (
+                                <tr key={u.id} class="border-t hover:bg-gray-50">
+                                    <td class="py-3 px-4 text-sm">{u.id}</td>
+                                    <td class="py-3 px-4 text-sm">{u.name}</td>
+                                    <td class="py-3 px-4 text-sm">{u.username}</td>
+                                    <td class="py-3 px-4 text-sm">{u.email}</td>
+                                    <td class="py-3 px-4 text-sm">{u.address.city}</td>
+                                    <td class="py-3 px-4 flex justify-center space-x-2">
+                                        <button 
+                                            onClick={() => editUser(u)}
+                                            class="bg-blue-500 text-white text-xs px-3 py-1 rounded-md hover:bg-blue-600 transition duration-150">
+                                            Sửa
+                                        </button>
+                                        <button 
+                                            onClick={() => removeUser(u.id)}
+                                            class="bg-red-500 text-white text-xs px-3 py-1 rounded-md hover:bg-red-600 transition duration-150">
+                                            Xóa
+                                        </button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    
+                    {/* Modal Form Sửa (Bước 6 & 8) */}
+                    {editing && (
+                        <div class="modal-overlay">
+                            <div class="modal-content">
+                                <h4 class="text-xl font-bold mb-4 border-b pb-2">Sửa người dùng (ID: {editing.id})</h4>
+                                <div class="grid grid-cols-2 gap-4">
+                                    {USER_FIELDS.map((field) => (
+                                        <div key={field.id} class="flex flex-col">
+                                            <label htmlFor={`edit-${field.id}`} class="text-sm font-medium mb-1">{field.label}:</label>
+                                            <input 
+                                                id={`edit-${field.id}`} // Thêm prefix 'edit-'
+                                                type="text"
+                                                value={getFieldValue(editing, field)}
+                                                onChange={handleEditChange}
+                                                class="p-2 border border-gray-300 rounded-lg text-sm"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                                <div class="mt-6 flex justify-end space-x-3">
+                                    <button 
+                                        onClick={() => setEditing(null)}
+                                        class="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400 transition duration-150">
+                                        Hủy
+                                    </button>
+                                    <button 
+                                        onClick={saveUser}
+                                        class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition duration-150">
+                                        Lưu
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Thông báo khi không tìm thấy kết quả */}
+                    {filteredUsers.length === 0 && !loading && (
+                        <div class="text-center p-8 text-gray-500 border-t">Không tìm thấy người dùng.</div>
+                    )}
+                </div>
+            );
+        }
+
+        // --- Component 1: App (Bước 2) ---
+        function App() {
+            // Khai báo state trung tâm
+            const [kw, setKeyword] = React.useState(""); 
+            const [newUser, setNewUser] = React.useState(null); 
+            
+            return (
+                <div class="space-y-4">
+                    <h1 class="text-3xl font-bold text-gray-800 mb-6 border-b pb-3">Quản lý người dùng</h1>
+                    
+                    {/* Truyền hàm cập nhật state xuống SearchForm */}
+                    <SearchForm onChangeValue={setKeyword} />
+                    
+                    {/* Truyền hàm cập nhật state xuống AddUser */}
+                    <AddUser onAdd={setNewUser} />
+                    
+                    {/* Truyền state và hàm callback xuống ResultTable */}
+                    <ResultTable
+                        keyword={kw}
+                        user={newUser}
+                        onAdded={() => setNewUser(null)} 
+                    />
+                </div>
+            );
+        }
+
+        // --- Render ứng dụng (Bước 1) ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />); 
+    </script>
+    
+</body>
+</html>
